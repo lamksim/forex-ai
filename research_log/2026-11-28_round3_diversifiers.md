@@ -81,3 +81,40 @@ fire too rarely (14-47 trades) to judge and do not make money. The yen does not 
 recover after the gotobi fix. Trials per USD pair are now 80 and per cross 36, which raises
 the bar for every later idea; better data (real crosses, more pairs, realistic spreads) is
 now worth more than more ideas on the same three pairs.
+
+## Re-test on REAL broker data (2026-11-29, MT5 MetaQuotes-Demo, run on the laptop)
+`scripts/export_mt5_round3.py` exported real H1 bars 2019-2025 for 12 pairs plus M5 for
+Jul-Oct 2025 (the terminal keeps only ~3 months of M5). `scripts/round3_gotobi_retest.py`
+re-ran gotobi on 7 real yen pairs. M5 data sits in the holdout, so it was used only to
+measure spreads.
+
+Walk-forward OOS (07->09 JST chosen in every fold on every pair):
+| Pair | Floor | WF Sharpe | PF | DSR | Placebo (non-gotobi) Sharpe |
+| --- | --- | --- | --- | --- | --- |
+| USDJPY | 0.3 | +1.11 | 1.46 | 0.27 | -1.17 |
+| EURJPY | 0.7 | **+1.94** | 2.04 | **0.955 (passes all gates)** | -0.07 |
+| GBPJPY | 1.0 | +1.11 | 1.48 | 0.73 | -0.35 |
+| AUDJPY | 0.8 | +0.96 | 1.43 | 0.69 | -0.31 |
+| NZDJPY | 1.2 | +0.35 | 1.14 | 0.21 | -0.94 |
+| CADJPY | 1.2 | +0.63 | 1.24 | 0.11 | -1.33 |
+| CHFJPY | 1.2 | +1.50 | 1.66 | 0.77 | -0.98 |
+Basket of 7: Sharpe 1.18, max DD -0.56%, correlation with the live USDJPY strategy 0.035.
+
+**The effect is real**: positive on all 7 yen pairs and negative on non-gotobi days everywhere.
+
+**But the real entry spreads kill most of it.** Real M5 spreads in pips (median / p90), summer
+only (rollover at 21:00 UTC):
+| UTC | 21:00 | 21:30 | 22:00 | 22:15 | 23:00 |
+| --- | --- | --- | --- | --- | --- |
+| USDJPY | 10.5 / 19.7 | 3.3 / 4.9 | 0.4 / 1.6 | 0.4 / 1.6 | 0.4 / 1.5 |
+| EURJPY | 13.1 / 24.1 | 8.0 / 14.0 | 6.0 / 6.0 | 2.7 / 6.0 | 2.2 / 2.2 |
+| GBPJPY | 18.9 / 35.3 | 17.3 / 29.0 | 6.1 / 10.7 | 3.7 / 10.7 | 1.8 / 3.2 |
+The H1 bars only record the spread at the bar open and understate this. At a 6-pip
+entry spread EURJPY's ~3.7 net pips per trade turn into a loss; even at 2 pips its fixed-config
+Sharpe falls to 1.10. USDJPY spreads are fine at 22:00 UTC in summer, but in winter 22:00 UTC
+IS the rollover (spreads ~10 pips), and the later 08->09 JST window does not pay costs alone.
+
+Verdict: gotobi is a genuine edge, but at this broker's spreads it is not a tradable second
+strategy yet. USDJPY in summer is the only version whose cost assumptions match reality.
+Decisive next test: a raw-spread ECN demo account (realistic cross spreads at 22:00-23:00
+UTC) and M1/M5 history covering winter, to test a USDJPY entry delayed past the rollover.
