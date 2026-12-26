@@ -20,7 +20,7 @@
 12. Demo accounts only. `require_demo` checks MT5's `trade_mode` on every cycle and the engine
     refuses to start (and stops) on any other account type.
 13. One cycle per closed H1 bar, about 20 s after each UTC hour. The signal uses only closed
-    bars (`copy_rates_from_pos` from position 1), so live decisions match rule 1.
+    bars (the forming bar is dropped by its time), so live decisions match rule 1.
 14. Orders are market orders (deviation 20 points) and every entry carries a server-side
     stop-loss at entry ± the strategy's stop distance, so the position stays protected if the
     laptop sleeps or the engine crashes.
@@ -29,7 +29,21 @@
     drawdown limits. Its state is saved to `trading_logs/<symbol>_<magic>_state.json`, so a
     restart does not reset a halt.
 16. The engine only touches positions with its magic number (default 20261126).
-17. Kill switch: create a file named `STOP` in the log folder. The next cycle closes our
-    position and the engine exits.
+17. Kill switch: create a file named `STOP` (or `STOP.txt`) in the log folder. Within a few
+    seconds the engine closes all our positions, checks that none is left, and exits. It
+    retries every minute until it is flat. It works even if the state file, bars or equity
+    reading are unusable.
 18. Every cycle is appended to `trading_logs/<symbol>_<YYYY-MM>.jsonl` (signal, equity, risk
     state, every order request result).
+19. **Missing answers are never guessed.** No position list from MT5 is an error, not "flat". An
+    order with no reply is not sent again in that attempt; positions are read again first.
+    More than one position of ours is a fault: all are closed, and trading resumes next cycle.
+20. **Old or short price history gives no signal.** If the last closed bar is not the previous
+    hour, or fewer than 300 bars arrive, the engine neither opens nor closes on a signal. Risk
+    limits still apply. In the first hour after the weekend it therefore waits for a new bar.
+21. **No entry while the spread is over 10% of the stop distance.** Exits are never blocked. The
+    backtest has no such filter, so a skipped entry is a logged live-vs-backtest difference.
+22. A failed cycle or order is retried after 60 s, at most 3 times an hour.
+23. The risk state is written atomically, before any order, with a backup copy. If neither file
+    can be read, trading halts and stays halted until a human reviews and deletes both.
+24. One engine per symbol, magic number and log folder, enforced by an operating-system lock.

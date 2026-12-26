@@ -146,7 +146,8 @@ def cmd_live(args):
         if not ok:
             raise SystemExit(f"MT5 initialize failed: {mt5.last_error()}")
         try:
-            print(_json.dumps(L.run_once(mt5, cfg), default=str, indent=2))
+            with L.single_instance(cfg):
+                print(_json.dumps(L.run_once(mt5, cfg), default=str, indent=2))
         finally:
             mt5.shutdown()
     else:
